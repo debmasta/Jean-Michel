@@ -348,12 +348,11 @@ void upd_ble_start(const struct upd_hw *h, const uint8_t addr[6], const void *tr
     info.protect = ((uint32_t)(uintptr_t)_upd_hi - 0x02000000u + 4095u) >> 12;
     {
         /* no trims given: the SDK board's values for the three constant records (fm1-base RF-CALIBRATION.md §3.1,
-         * §3.3, §3.4), as Bluetooth audio's; the rest measured on this unit (fm1_rf_cal.h) */
+         * §3.3, §3.4), as Bluetooth audio's (this unit's start-up replays them as they are: as NUAGE 0.8 ran) */
         static const struct ble_rf_trims SDK_TRIMS = {{0x0B, 0x0B}, {1, 7, 4, 7, 11, 1, 7}, {0}, {0}};
         uint8_t a[6];
         if (addr) for (i = 0; i < 6u; i++) a[i] = addr[i];
         else (void)ble_hw_addr(a);             /* (none kept: a random static address) */
-        fm1_rf_cal_on = 1;                     /* (this unit's radio start-up measures its own, as Bluetooth audio's) */
         ble_init(a, 1);
         ble_hw_wl82_attach();                  /* the two vectors, held */
         ble_hw_wl82_start(trims ? (const struct ble_rf_trims *)trims : &SDK_TRIMS);
