@@ -22,13 +22,13 @@
 #define JB_LOW __attribute__((section(".lowram")))
 #define IN_POOL
 #define BTI_DMA_ATTR
-#define BTA_ATTR
+#define BTA_ATTR JB_LOW
 #define BP_MQ_ATTR JB_LOW
-#define BP_MQ 36u                               /* (~315 ms of the stream queued) */
+#define BP_MQ 24u                               /* (~210 ms of the stream queued) */
 #define BTI_RING_ATTR JB_LOW
 #define BT_HEAP JB_LOW
 #define BTI_RING 12u
-#define BA_ATTR
+#define BA_ATTR JB_LOW
 #define SY_TPS_Q8 (24000000u * 256u / 44100u)   /* TIMER4 ticks a sample, Q8 (bt_acl.c's latency figure) */
 #ifndef RING_PUBLISH
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
@@ -83,7 +83,7 @@ static int jb_trims(struct ble_rf_trims *t)
 }
 
 /* ---- the audio ring: the audio interrupt writes, the main loop reads */
-#define JB_RN 2560u                             /* ~58 ms: the longest the main loop may stand still */
+#define JB_RN 1536u                             /* ~35 ms: the longest the main loop may stand still */
 static int16_t jb_ring[2u * JB_RN] JB_LOW;
 static volatile uint32_t jb_rw, jb_rr, jb_drop;
 static volatile uint8_t jb_streaming;           /* the headphones play: the FM-1's own output silent */

@@ -63,7 +63,8 @@ static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16)
 #include "eng_strings.c"        /* STRINGS: a string machine */
 #include "eng_macro.c"          /* MACRO: chords, swarm, additive, speech (after Plaits) */
 #include "eng_vps.c"            /* VPS: vector phaseshaping (Clipper 0.5) */
-#include "eng_terrain.c"        /* TERRAIN: wave terrain, lite (Clipper 0.5) */
+/* (Jean-Michel: TERRAIN taken out, its room Bluetooth audio's (upd/jm_bta.c); a part saved on it plays VPS) */
+#define ENG_TERRAIN ENG_VPS
 #include "eng_fmx.c"            /* FMX: six operators, waves, PM / FM / RING, any routing (Clipper 0.6) */
 #include "eng_wseq.c"           /* WSEQ: wave sequencing (Clipper 0.6) */
 #include "eng_juno.c"           /* JUNO: the Juno poly, its chorus in fx.c (Clipper 0.8) */
