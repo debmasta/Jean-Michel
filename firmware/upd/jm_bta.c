@@ -210,13 +210,21 @@ static int jb_settled(void)                     /* nothing half-way on the radio
  * both masked, a moment for the second core to finish its half, the start-up, both back */
 static void jb_radio_up(void)
 {
+    uint32_t cfg[16], i;
     if (bti_st.rf_up)
         return;
-    fm1_irq_mask(FM1_IRQ_ALNK0);
-    fm1_irq_mask(FM1_IRQ_TIMER5);
+    fm1_irq_mask(FM1_IRQ_ALNK0);               /* (the audio first: the second core's last half done) */
     fm1_delay_ms(10);
+    for (i = 0; i < 16u; i++) {                /* every interrupt held while the flash may be off (Jean-Michel runs
+                                                * more of them than PlayLoop: the MIDI jack's, USB's..), its priority kept */
+        cfg[i] = FM1_ICFG(i * 8u);
+        FM1_ICFG(i * 8u) = cfg[i] & ~0x11111111u;
+    }
+    __asm__ volatile("csync" ::: "memory");
     (void)bti_radio_up();
-    fm1_irq_unmask(FM1_IRQ_TIMER5);
+    for (i = 0; i < 16u; i++)
+        FM1_ICFG(i * 8u) = cfg[i];
+    __asm__ volatile("csync" ::: "memory");
     fm1_irq_unmask(FM1_IRQ_ALNK0);
 }
 
