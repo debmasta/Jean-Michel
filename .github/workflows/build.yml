@@ -1,30 +1,42 @@
-name: build firmware
+# Jean-Michel (a personal fork of Clipper): every push builds the firmware and publishes it as the release "jm-dev"
+name: Build
 on:
   push:
+    branches: [byte-usb, main, 'try*']
   workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref_name }}
+  cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - name: JieLi toolchain and AC79 SDK (cached)
+        uses: actions/cache@v5
         with:
-          python-version: "3.12"
-      - name: Prerequisites
-        run: pip install Pillow
-      - name: JieLi toolchain
-        run: sh tools/get_toolchain.sh "$HOME/.jieli"
-      - name: JieLi AC79 SDK
-        run: git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
-      - name: Build
-        env:
-          FELUCCA_CDC: "0"
-        run: bash build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: clipper-debmaster-fwsc
-          path: build/felucca.fwsc
-      - name: Symbol sizes
+          path: ~/.jieli
+          key: jieli-${{ hashFiles('tools/get_toolchain.sh', 'tools/ci_fetch_sdk.sh') }}
+      - name: Fetch toolchain and SDK
         run: |
-          "$HOME/.jieli/toolchain/common/bin/objdump" -t build/felucca.elf > build/syms.txt
-          python3 tools/symsizes.py < build/syms.txt
+          sudo apt-get install -y -q libtinfo5 libncurses5 || true
+          pip3 install -q Pillow
+          [ -e ~/.jieli/toolchain ] || tools/get_toolchain.sh
+          tools/ci_fetch_sdk.sh ~/.jieli/ac79-sdk
+      - name: Build firmware
+        run: |
+          export JIELI_TOOLCHAIN=$HOME/.jieli/toolchain AC79_SDK=$HOME/.jieli/ac79-sdk
+          set -o pipefail; python3 tools/build.py 2>&1 | tee build.log
+      - name: Published as the release "jm-dev"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          touch build.log; files="build.log"
+          for f in build/*.fwsc; do [ -f "$f" ] && files="$f $files"; done
+          for f in build/*.dis build/app.dis; do [ -f "$f" ] && { gzip -c "$f" > jm-dis.gz; files="$files jm-dis.gz"; break; }; done
+          tag=jm-dev; [ "$GITHUB_REF_NAME" = byte-usb ] || tag=jm-$GITHUB_REF_NAME
+          gh release delete $tag -y --cleanup-tag 2>/dev/null || true
+          gh release create $tag $files --prerelease --title "Jean-Michel ($tag)" --notes "build ${GITHUB_SHA::7}" --target "$GITHUB_SHA"
