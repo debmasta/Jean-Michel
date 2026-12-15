@@ -208,6 +208,11 @@ static int jb_settled(void)                     /* nothing half-way on the radio
 /* ---- the radio's start-up, once: some of its steps leave the flash (XIP) unusable for a moment, and the audio and
  * key interrupts (and the second core's voices, started from the audio's) run from the flash. So: the output silenced,
  * both masked, a moment for the second core to finish its half, the start-up, both back */
+/* where Bluetooth was when the FM-1 last reset (.noinit; main.c jb_reset_report shows it at the next boot):
+ * 0x7B000000 | step. 1 ON asked, 2 radio start, 3 radio started, 4 back, 5 the stack started, 6 ON done,
+ * 7..9 the main loop's polling (7 before the radio's poll, 8 before the audio pump, 9 after) */
+uint32_t jb_crumb __attribute__((section(".noinit.jb")));
+#define JB_CRUMB(n) (jb_crumb = 0x7B000000u | (uint32_t)(n))
 static void jb_radio_up(void)
 {
     uint32_t cfg[16], i;
@@ -222,7 +227,9 @@ static void jb_radio_up(void)
     }
     __asm__ volatile("csync" ::: "memory");
     fm1_ble_step(FM1_BLE_STEP_RF_INIT);         /* (a reset inside it: main.c shows where, at the next boot) */
+    JB_CRUMB(2);
     (void)bti_radio_up();
+    JB_CRUMB(3);
     fm1_ble_bc.now = 0;
     for (i = 0; i < 16u; i++)
         FM1_ICFG(i * 8u) = cfg[i];
@@ -248,8 +255,15 @@ static void jb_say(const char *m) { jb_msg = m; jb_msg_t = fm1_ms; }
 static int jb_playing(void);
 static void jb_poll(void)
 {
+    uint32_t c = jb_crumb & 0xFFu;
+    if (c >= 6u)
+        JB_CRUMB(7);
     bti_poll();
+    if (c >= 6u)
+        JB_CRUMB(8);
     jb_pump();
+    if (c >= 6u)
+        JB_CRUMB(9);
     if (bta.key_new) {                          /* (our address made, a device bonded or forgotten: kept when quiet) */
         bta.key_new = 0;
         jb_dirty = 1;
@@ -322,16 +336,22 @@ static const char *jb_row_name(uint32_t r)      /* row r's name, "*" before a re
 static void jb_power(int on)
 {
     if (on) {
+        JB_CRUMB(1);
         jb_radio_up();
+        JB_CRUMB(4);
         if (bta.mode == BTA_OFF) {
             bta_start(BTA_MAN);
+            JB_CRUMB(5);
             if (bta.nmem && bta_page(bta.mem[0].addr))   /* (the last device used: connected again, a few tries) */
                 jb_tries = 1, jb_t = fm1_ms;
         }
+        JB_CRUMB(6);
     } else if (bta.mode != BTA_OFF) {
         bta_stop();
         jb_tries = 0;
     }
+    if (!on)
+        jb_crumb = 0;
 }
 static void jb_scan(void)
 {

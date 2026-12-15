@@ -131,20 +131,21 @@ static void hexs(char *b, uint32_t v)
 static void jb_reset_report(void)
 {
     char b[12];
-    uint32_t t0, y = 40, i;
-    const uint32_t w[5] = {fm1_ble_bc.prev, felucca_dbg.prev_rst, fm1_boot.rst_src, fm1_ble_bc.prev_op,
-                           fm1_ble_bc.prev_addr};
+    uint32_t t0, y = 34, i, c = jb_crumb, p3 = felucca_dbg.prev_rst;
+    uint32_t w[7];
     fm1_ble_crumb_boot();
-    if (!fm1_ble_bc.prev || (fm1_ble_bc.prev >> 16 & 0xFFu) != FM1_BLE_STEP_RF_INIT)
+    jb_crumb = 0;
+    if (!((c >> 24 == 0x7Bu && (c & 0xFFu)) || (p3 & 0x2Eu)))   /* Bluetooth busy, or a reset that is not a power-on
+                                                                 * nor a soft one: VDDIO low, WDT, VCM, 1.2 V */
         return;
+    w[0] = c, w[1] = p3, w[2] = fm1_boot.rst_src, w[3] = fm1_ble_bc.prev, w[4] = fm1_ble_bc.prev_op;
+    w[5] = fm1_ble_bc.prev_addr, w[6] = felucca_dbg.prev_stage;
     lcd_fill(0, 0, 240, 240, RGB(160, 0, 0));
-    draw_text_box(0, 8, 240, &FONT_S, "BT RADIO RESET", C_WHITE, 1);
-    for (i = 0; i < 5u; i++, y += 20) {
+    draw_text_box(0, 8, 240, &FONT_S, "BT RESET", C_WHITE, 1);
+    for (i = 0; i < 7u; i++, y += 20) {
         hexs(b, w[i]);
         draw_text_box(10, y, 220, &FONT_S, b, C_WHITE, 0);
     }
-    hexs(b, fm1_ble_bc.prev_gop);
-    draw_text_box(10, y, 220, &FONT_S, b, C_WHITE, 0);
     t0 = fm1_ticks();
     while ((uint32_t)(fm1_ticks() - t0) < 10000u * 1000u * FM1_TICKS_PER_US)
         fm1_wdt_feed();
