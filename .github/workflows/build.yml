@@ -27,8 +27,11 @@ jobs:
           name: clipper-debmaster-fwsc
           path: build/felucca.fwsc
       - name: Symbol sizes
+        if: always()
         run: |
+          "$HOME/.jieli/toolchain/common/bin/objdump" -h build/felucca.elf
           "$HOME/.jieli/toolchain/common/bin/objdump" -t build/felucca.elf > build/syms.txt
+          sort -k5 build/syms.txt | awk '{print $5, $NF, $4}' | sort -r | head -5 >/dev/null || true
           python3 tools/symsizes.py < build/syms.txt
       - name: Published as the release "jm-dev" (the phone's update page takes it there)
         if: github.ref_name == 'byte-usb'
