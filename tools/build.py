@@ -258,7 +258,7 @@ def check(img, syms, dis, rt):
                 elif re.search(r"\b(call|goto)\b", ln) and not (ul <= v < uh or 0x01C00000 <= v < 0x01C08000):
                     bad.append(ln.strip())
         if bad:
-            errors.append(f"the update's unit reaches outside itself: {bad[:4]}")
+            errors.append(f"the update's unit ({ul:#x}..{uh:#x}) reaches outside itself: {bad[:4]}")
         else:
             notes.append(f"update unit: {uh - ul} B, first in the flash (sectors below {(uh - 0x02000000 + 4095) >> 12} "
                          "written last), reaches only itself and RAM")
