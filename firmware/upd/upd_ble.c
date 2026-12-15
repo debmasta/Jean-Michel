@@ -40,6 +40,7 @@
 #undef fm1_crash
 #undef fm1_crash_ctx
 #undef fm1_fault_c
+static void fm1_fault(const fm1_crash_t *c) { (void)c; for (;;) ; }   /* (that unused handler's report: never taken) */
 #include "fm1_time.h"
 #include "fm1_sys.h"
 #include "fm1_lcd_hw.h"
