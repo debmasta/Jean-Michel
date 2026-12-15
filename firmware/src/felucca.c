@@ -75,6 +75,9 @@
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
 #endif
 #if FELUCCA_FLASH
+static volatile uint8_t fl_app_open;     /* the update over Bluetooth LE (upd/jm_upd.c) writes the app area, only then */
+#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI) || \
+                             (fl_app_open && FL_IN(off, n, 0x4000u, 0x93000u)))
 #include "fm1_flash.h"
 static uint8_t flash_ok;                 /* JEDEC id matched at boot (persist_boot) */
 static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off windows: audio keeps up */
@@ -196,4 +199,7 @@ static void ota_commit(const uint8_t *parm)
 #include "recovery.c"        /* early, polled USB updater; no synth or settings */
 #endif
 #include "splash.c"          /* SLOOP boot logo (build/gen/sloop_logo.h) */
+#if FELUCCA_FLASH
+#include "jm_upd.c"          /* MENU > SYS > PHONE UPDATE: the update from a phone over Bluetooth LE (firmware/upd) */
+#endif
 #include "main.c"

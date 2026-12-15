@@ -179,7 +179,7 @@ def build_loader():
 # ---- app
 
 def build_app():
-    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
+    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen", "-Ifirmware/upd"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
                  "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "NVOICE"):   # (Clipper: NVOICE=12 ./build.sh, the CPU trials)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
@@ -192,13 +192,15 @@ def build_app():
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
            ("cc", "-c", FW / "hal" / "fm1_cpu1.S", "-o", OUT / "fm1_cpu1.o"),
-           ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
+           ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"),
+           ("cc", *flags, "-c", FW / "upd" / "upd_ble.c", "-o", OUT / "upd_ble.o"))   # (PHONE UPDATE's: first in the flash)
     elf = OUT / "felucca.elf"
     tc("pi32v2/bin/ld", "-T", FW / "app.ld", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
-       OUT / "fm1_cpu1.o", OUT / "felucca.o", "-o", elf)
-    for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin"):
+       OUT / "fm1_cpu1.o", OUT / "felucca.o", OUT / "upd_ble.o", "-o", elf)
+    for sect in ("text.bin", "upd_text.bin", "data.bin", "ramtext.bin", "c1text.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
+                               ("common/bin/objcopy", "-O", "binary", "-j", ".upd_text", elf, OUT / "upd_text.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".data", elf, OUT / "data.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".ram_text", elf, OUT / "ramtext.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".c1_text", elf, OUT / "c1text.bin"),
@@ -210,6 +212,11 @@ def build_app():
     def symv(name):
         return int(re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M).group(1), 16)
     img = bytearray((OUT / "text.bin").read_bytes())
+    upd = (OUT / "upd_text.bin").read_bytes()       # the entry and the update's unit first (.upd_text), then .text
+    gap = symv("_text_lo") - APP_XIP - len(upd)
+    if gap < 0:
+        raise SystemExit(".upd_text overlaps .text")
+    img = bytearray(upd + b"\xff" * gap) + img
     # .ram_text, .c1_text (the second core's loop) and .data follow .text at their load addresses, in
     # that order; main.c copies them by words at boot
     for sect, lname in (("ramtext.bin", "_rt_load"), ("c1text.bin", "_c1_load"), ("data.bin", "_data_load")):
@@ -234,11 +241,39 @@ def check(img, syms, dis, rt):
         errors.append(f"_start is not at {APP_XIP:#x}")
     if img[:4] != bytes.fromhex("04818000"):
         errors.append(f"image starts with {img[:4].hex()}, not the entry stub")
+    def symn(name):
+        mm = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
+        return int(mm.group(1), 16) if mm else 0
+    ul, uh = symn("_upd_lo"), symn("_upd_hi")
+    if uh > ul:                     # the update's unit runs while the rest of the flash is written over: it reaches only
+        bad = []                    # itself and RAM (indirect calls: its own pointers, the RAM driver's)
+        for ln in dis.splitlines():
+            mm = LINE.match(ln)
+            if not mm or not ul <= int(mm.group(1), 16) < uh:
+                continue
+            for a in re.findall(r"<[^>]*:\s*([0-9a-f]+)\s*>", ln):
+                v = int(a, 16)
+                if 0x02000000 <= v < 0x02100000 and not ul <= v <= uh:   # (uh itself: its own end, a number)
+                    bad.append(ln.strip())
+                elif re.search(r"\b(call|goto)\b", ln) and not (ul <= v < uh or 0x01C00000 <= v < 0x01C08000):
+                    bad.append(ln.strip())
+        if bad:
+            errors.append(f"the update's unit reaches outside itself: {bad[:4]}")
+        else:
+            notes.append(f"update unit: {uh - ul} B, first in the flash (sectors below {(uh - 0x02000000 + 4095) >> 12} "
+                         "written last), reaches only itself and RAM")
     rt_calls = [ln for ln in rt.splitlines() if re.search(r"\bcall\b", ln)]
-    if rt_calls:                    # RAM code runs with the flash off: no calls into XIP
-        errors.append(f".ram_text contains calls: {rt_calls[:3]}")
+    bad = []                        # RAM code runs with the flash off: no calls into XIP (calls inside RAM: the update's
+    for ln in rt_calls:             # last write calls the flash driver's RAM functions)
+        for a in re.findall(r"<[^>]*:\s*([0-9a-f]+)\s*>", ln):
+            if not 0x01C00000 <= int(a, 16) < 0x01C08000:
+                bad.append(ln.strip())
+        if not re.search(r"<[^>]*:\s*[0-9a-f]+\s*>", ln):
+            bad.append(ln.strip())
+    if bad:
+        errors.append(f".ram_text calls outside RAM: {bad[:3]}")
     else:
-        notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls")
+        notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, {len(rt_calls)} calls, all in RAM")
     mc1 = [re.search(r"^([0-9a-f]+) .*\s" + n + r"$", syms, re.M) for n in ("_c1_start", "_c1_end")]
     if all(mc1):
         notes.append(f".c1_text: {int(mc1[1].group(1), 16) - int(mc1[0].group(1), 16)} B, the second core's loop in RAM")

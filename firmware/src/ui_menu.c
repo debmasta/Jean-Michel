@@ -13,16 +13,19 @@
 #endif
 #if CLIPPER_SYNTH                                  /* Clipper 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
+       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_PHONE, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT"};
+                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "PHONE UPDATE"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
+       MI_CPU1, MI_PANEL, MI_ABOUT, MI_PHONE, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "2ND CORE", "HARDWARE CALIBRATION", "ABOUT"};
+                                              "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "PHONE UPDATE"};
+#endif
+#if FELUCCA_FLASH
+static void jm_upd_enter(void);                    /* (upd/jm_upd.c) PHONE UPDATE: a reset into the update over Bluetooth LE */
 #endif
 /* (1.0, after SLOOP 2.7.1) SEQ: STEP ADVANCE */
 enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_MIDI, MS_SYSTEM, MS_COUNT };
@@ -288,6 +291,12 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             ui.menu = 2;
             ui.force = 1;
         }
+        break;
+    case MI_PHONE:                                     /* OCT+: a reset into the update from a phone (Bluetooth LE) */
+#if FELUCCA_FLASH
+        if (!s)
+            jm_upd_enter();
+#endif
         break;
     default:
         break;

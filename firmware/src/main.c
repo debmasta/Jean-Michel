@@ -400,6 +400,12 @@ UI_SMALL void fm1_cstart(void)
     fm1_boot.p3_rst = (uint8_t)p3;
     fm1_boot.rst_src = src;
     fm1_boot.wdt_con = (uint8_t)wdt;
+#if FELUCCA_FLASH
+    if (upd_flag == UPD_MAGIC) {                /* MENU > SYS > PHONE UPDATE asked for the update over Bluetooth LE */
+        upd_flag = 0;
+        upd_main();
+    }
+#endif
 #if FELUCCA_OTA
     if (boot_mode == BOOT_RECOVERY || recovery_key())
         recovery_main();
