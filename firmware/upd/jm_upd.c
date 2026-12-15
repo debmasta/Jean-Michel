@@ -77,6 +77,9 @@ static void upd_main(void)
     hw.prog = fl_prog_ram;
     hw.read = fl_read_ram;
     hw.finish = upd_write_ram;
+#if JM_BTA
+    hw.radio_up = jb_radio_boot;                /* (Bluetooth audio's start-up: one copy of it in the firmware) */
+#endif
     hw.mem[0] = (uint8_t *)wt_mip;
     hw.len[0] = sizeof wt_mip;
     upd_ble_start(&hw, 0, 0);

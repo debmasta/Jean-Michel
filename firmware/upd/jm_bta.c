@@ -20,20 +20,22 @@
 #define FM1_BLE_NO_ISR 1                        /* (its interrupt entries are upd_ble.c's too) */
 /* the memory: the stack's state and buffers in the SRAM below the RAM (.lowram, app.ld: zeroed at boot) */
 #define JB_LOW __attribute__((section(".lowram")))
-#define IN_POOL JB_LOW
-#define BTI_DMA_ATTR JB_LOW
-#define BTA_ATTR JB_LOW
+#define IN_POOL
+#define BTI_DMA_ATTR
+#define BTA_ATTR
 #define BP_MQ_ATTR JB_LOW
 #define BP_MQ 36u                               /* (~315 ms of the stream queued) */
 #define BTI_RING_ATTR JB_LOW
 #define BT_HEAP JB_LOW
 #define BTI_RING 12u
-#define BA_ATTR JB_LOW
+#define BA_ATTR
 #define SY_TPS_Q8 (24000000u * 256u / 44100u)   /* TIMER4 ticks a sample, Q8 (bt_acl.c's latency figure) */
 #ifndef RING_PUBLISH
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #endif
 #define JB_SEC 0xFB000u                         /* (fm1_flash.h: 0xFB000..0xFBFFF stays free in Jean-Michel) */
+
+static void fm1_irq_unmask(uint32_t n) { FM1_ICFG(n) |= 1u << ((n & 7u) * 4u); }   /* (fm1_irq.h has the mask only) */
 
 /* no console: the stack's prints compile to nothing; its option parser's two helpers */
 static void con_puts(const char *s) { (void)s; }
@@ -206,7 +208,6 @@ static int jb_settled(void)                     /* nothing half-way on the radio
 /* ---- the radio's start-up, once: some of its steps leave the flash (XIP) unusable for a moment, and the audio and
  * key interrupts (and the second core's voices, started from the audio's) run from the flash. So: the output silenced,
  * both masked, a moment for the second core to finish its half, the start-up, both back */
-static void jb_irq_unmask(uint32_t n) { FM1_ICFG(n) |= 1u << ((n & 7u) * 4u); }
 static void jb_radio_up(void)
 {
     if (bti_st.rf_up)
@@ -215,9 +216,11 @@ static void jb_radio_up(void)
     fm1_irq_mask(FM1_IRQ_TIMER5);
     fm1_delay_ms(10);
     (void)bti_radio_up();
-    jb_irq_unmask(FM1_IRQ_TIMER5);
-    jb_irq_unmask(FM1_IRQ_ALNK0);
+    fm1_irq_unmask(FM1_IRQ_TIMER5);
+    fm1_irq_unmask(FM1_IRQ_ALNK0);
 }
+
+static void jb_radio_boot(void) { (void)bti_radio_up(); }   /* the update's boot (upd/jm_upd.c): nothing else runs */
 
 /* ---- the main loop: the receptions; after a fresh pairing the link is let go and the device paged again with the
  * new key, up to JB_TRIES pages JB_GAP_MS apart */

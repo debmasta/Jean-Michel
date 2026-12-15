@@ -999,7 +999,11 @@ static void ble_hw_wl82_start(const struct ble_rf_trims *t)
     hwd.base = fm1_ticks();                                /* (the clock: 0 at the first BLUETOOTH ON) */
     hwd.us = 0;
     fm1_ble_step(FM1_BLE_STEP_RF_INIT);
-    (void)rfs_rf_up(t->x106, t->x107, t->x108, t->x187);   /* (Bluetooth audio started the radio first: up already,
+#ifdef BLE_HW_RF_UP
+    BLE_HW_RF_UP(t);                                   /* (the firmware starts the radio: its own start-up, shared) */
+#else
+    (void)rfs_rf_up(t->x106, t->x107, t->x108, t->x187);
+#endif   /* (Bluetooth audio started the radio first: up already,
                                                          * not started again under its link; rf_share.h) */
     fm1_ble_step(FM1_BLE_STEP_BB_INIT);
     for (i = 0; i < sizeof bb.inst / 2u; i++)

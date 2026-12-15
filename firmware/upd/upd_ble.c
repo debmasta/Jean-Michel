@@ -30,6 +30,10 @@
 #include "upd_cfg.h"                           /* the firmware's: BLE_DEVICE_NAME */
 #define BLE_NAME_SEP " "
 #define BLE_API static
+#if UPD_RADIO_EXT                              /* (the firmware's radio start-up, not a second copy of it here) */
+static void upd_radio_up(void);
+#define BLE_HW_RF_UP(t) ((void)(t), upd_radio_up())
+#endif
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #include <stdint.h>
 #include "fm1_cc.h"
@@ -84,6 +88,9 @@ void *upd_memmove(void *d, const void *s, uint32_t n)
 }                         /* (app_bta.ld) the end of this unit's code and constants */
 
 static struct upd_hw hw;                       /* (a copy in RAM) */
+#if UPD_RADIO_EXT
+static void upd_radio_up(void) { hw.radio_up(); }
+#endif
 static struct upd_info info;
 static uint8_t *rx;                            /* UPD_RING bytes: [len lo, len hi, bytes..] */
 static volatile uint32_t rx_w, rx_r;

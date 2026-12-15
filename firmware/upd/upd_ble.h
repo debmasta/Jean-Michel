@@ -17,6 +17,7 @@ struct upd_hw {                                /* what the firmware gives (all o
     int (*prog)(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *took_us);   /* open (FL_RANGE_OK) */
     int (*read)(uint32_t off, uint8_t *dst, uint32_t n);
     void (*finish)(const struct upd_job *job, uint32_t n, uint8_t *chk);   /* RAM: the sectors given, then a reset */
+    void (*radio_up)(void);                    /* with UPD_RADIO_EXT: the firmware starts the radio (before any install) */
     uint8_t *mem[UPD_AREAS];                   /* free RAM in this boot, the first at least 16 KB (0: no more) */
     uint32_t len[UPD_AREAS];
 };
