@@ -13,24 +13,37 @@
 #endif
 #if CLIPPER_SYNTH                                  /* Clipper 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_PHONE, MI_COUNT };
+       MI_MPE, MI_BTON, MI_BTSCAN, MI_BTDEV, MI_BTGO, MI_CPU1, MI_PANEL, MI_ABOUT, MI_PHONE, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "PHONE UPDATE"};
+                                              "MPE (CH 2-16)", "BT AUDIO", "SCAN", "DEVICE", "CONNECT", "BT AUDIO", "SCAN", "DEVICE", "CONNECT", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "PHONE UPDATE"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_CPU1, MI_PANEL, MI_ABOUT, MI_PHONE, MI_COUNT };
+       MI_BTON, MI_BTSCAN, MI_BTDEV, MI_BTGO, MI_CPU1, MI_PANEL, MI_ABOUT, MI_PHONE, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "PHONE UPDATE"};
+                                              "BT AUDIO", "SCAN", "DEVICE", "CONNECT", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "PHONE UPDATE"};
 #endif
 #if !defined(FELUCCA_FLASH) || FELUCCA_FLASH         /* (felucca.c sets FELUCCA_FLASH 1 after this file) */
-static void jm_upd_enter(void);                    /* (upd/jm_upd.c) PHONE UPDATE: a reset into the update over Bluetooth LE */
+static void jm_upd_enter(void);
+#if JM_BTA                                         /* (upd/jm_bta.c) MENU > BT: Bluetooth audio out to headphones */
+static const char *jb_status(void);
+static const char *jb_row_name(uint32_t r);
+static uint32_t jb_sig(void);
+static void jb_power(int on);
+static void jb_scan(void);
+static void jb_pick(int d);
+static void jb_connect(void);
+static void jb_forget(void);
+static uint8_t jb_sel;
+static int jb_playing(void);
+static int jb_on(void);
+#endif                    /* (upd/jm_upd.c) PHONE UPDATE: a reset into the update over Bluetooth LE */
 #endif
 /* (1.0, after SLOOP 2.7.1) SEQ: STEP ADVANCE */
-enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_MIDI, MS_SYSTEM, MS_COUNT };
-static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "MIDI", "SYS"};   /* (AUDIO: and USB) */
-static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_ADV, MI_CLKOUT, MI_CPU1, MI_COUNT};   /* rows of each */
+enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_MIDI, MS_BT, MS_SYSTEM, MS_COUNT };
+static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "MIDI", "BT", "SYS"};   /* (AUDIO: and USB) */
+static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_ADV, MI_CLKOUT, MI_BTON, MI_CPU1, MI_COUNT};   /* rows of each */
 UI_SMALL static int mi_cpu1_have(void)                      /* the second core is running (cpu1.c; the host tests have none) */
 {
 #if FELUCCA_CPU1
@@ -73,7 +86,12 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     case MI_RATE: return USB_RATE_NAME[usb_rate % 3u];     /* (0.7) for hosts that record one rate badly */
     case MI_CPU1: return cpu1_off ? "OFF" : "ON";          /* (0.7) the second core renders half the voices */
     case MI_CLKOUT: return clk_out ? "ON" : "OFF";         /* (0.7) the MIDI clock out on USB while SYNC is INT */
-    case MI_ADV: return step_adv_off ? "OFF" : "ON";       /* (1.0) the NOTES page's cursor moves on when the keys are let go */
+    case MI_ADV: return step_adv_off ? "OFF" : "ON";
+#if JM_BTA && (!defined(FELUCCA_FLASH) || FELUCCA_FLASH)
+    case MI_BTON: return jb_status();                 /* the headphones: off, scanning, playing.. */
+    case MI_BTDEV: return jb_row_name(jb_sel);        /* (* a remembered one) */
+    case MI_BTGO: return jb_playing() ? "HANG UP" : "OCT+";
+#endif       /* (1.0) the NOTES page's cursor moves on when the keys are let go */
 #if CLIPPER_SYNTH
     case MI_MPE: return MPE_NAME[mpe_mode % MPE_MODES];
 #endif
@@ -91,6 +109,9 @@ UI_SMALL static void draw_menu(void)
                    lights_notes * 32452843u + usb_full * 49979687u + usb_serial * 86028121u +
                    knob_accel_off * 179424673u + usb_rate * 373587883u + cpu1_off * 674506111u + clk_out * 982451653u +
                    step_adv_off * 236887691u
+#if JM_BTA && (!defined(FELUCCA_FLASH) || FELUCCA_FLASH)
+                   + jb_sig() * 2246822519u
+#endif
 #if CLIPPER_SYNTH
                    + mpe_mode * 2654435761u
 #endif
@@ -292,6 +313,27 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             ui.force = 1;
         }
         break;
+#if JM_BTA && (!defined(FELUCCA_FLASH) || FELUCCA_FLASH)
+    case MI_BTON:                                      /* right ON, left OFF; OCT+ toggles */
+        jb_power(s > 0 ? 1 : s < 0 ? 0 : !jb_on());
+        break;
+    case MI_BTSCAN:                                    /* OCT+ or right: the headphones in pairing mode, looked for */
+        if (s >= 0)
+            jb_scan();
+        break;
+    case MI_BTDEV:                                     /* the list; OCT+: connect it */
+        if (s)
+            jb_pick(s);
+        else
+            jb_connect();
+        break;
+    case MI_BTGO:                                      /* OCT+ or right: connect (hang up while it plays); left: forget it */
+        if (s >= 0)
+            jb_connect();
+        else
+            jb_forget();
+        break;
+#endif
     case MI_PHONE:                                     /* OCT+: a reset into the update from a phone (Bluetooth LE) */
 #if !defined(FELUCCA_FLASH) || FELUCCA_FLASH
         if (!s)

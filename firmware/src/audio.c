@@ -25,6 +25,9 @@ static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 sp
 static int16_t scope_buf[SCOPE_N], scope_bufr[SCOPE_N];   /* left, right (the visualiser): the mix at full level */
 static uint32_t scope_w;
 
+#if JM_BTA
+static int jb_feed(const int32_t *o, uint32_t n);   /* (upd/jm_bta.c) the half to the headphones -> 1: they play */
+#endif
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
@@ -72,6 +75,11 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 #endif
         for (b = 0; b < HALF_FRAMES; b += CTL)
             audio_block(o + 2u * b, CTL);
+#if JM_BTA
+        if (jb_feed(o, HALF_FRAMES))                    /* the headphones play: the FM-1's own output silent */
+            for (b = 0; b < HALF_WORDS; b++)
+                o[b] = 0;
+#endif
         fm1_audio_ack_half();
         audio_halves++;
         {   /* the deadline sees the render and TIMER5 nested in it (the USB audio stream); the load

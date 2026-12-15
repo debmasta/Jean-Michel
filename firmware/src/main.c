@@ -197,6 +197,9 @@ static void fm1_main(void)
     int32_t knob = 512 * 16;
     uint32_t healthy_since;
     persist_boot();
+#if JM_BTA
+    jb_load();                                          /* Bluetooth audio: our address, the remembered devices */
+#endif
 #if FELUCCA_OTA
     if (flash_ok)
         ota_boot_cleanup();                             /* staging area left by an update */
@@ -236,6 +239,9 @@ static void fm1_main(void)
     uart_midi_init();
 #endif
     timer5_start();
+#if JM_BTA
+    bti_attach();                                       /* the radio's two vectors, held (before the RAM top is locked) */
+#endif
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_delay_ms(30);
@@ -347,6 +353,9 @@ static void fm1_main(void)
         felucca_dbg.stage = 2;
         ui_leds();
         ui_draw();
+#if JM_BTA
+        jb_poll();                                      /* Bluetooth audio: the stack's receptions, the stream */
+#endif
         felucca_dbg.stage = 8;
         autosave_tick();                                /* the working project into flash, when quiet */
 #if FELUCCA_ARRANGER

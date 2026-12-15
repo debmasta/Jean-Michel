@@ -14,6 +14,9 @@
 #include "fm1_cpu1.h"      /* (0.7) the second core (X0X, via SLOOP 2.7): started in main.c, half the voices (voice.c) */
 #include "felucca_tables.h"
 
+#ifndef JM_BTA
+#define JM_BTA 1                 /* Jean-Michel: Bluetooth audio out to headphones (upd/jm_bta.c, MENU > BT) */
+#endif
 #include "libc.c"
 #include "lcd.c"
 #include "gfx.c"
@@ -199,6 +202,9 @@ static void ota_commit(const uint8_t *parm)
 #include "recovery.c"        /* early, polled USB updater; no synth or settings */
 #endif
 #include "splash.c"          /* SLOOP boot logo (build/gen/sloop_logo.h) */
+#if FELUCCA_FLASH && JM_BTA
+#include "jm_bta.c"          /* MENU > BT: Bluetooth audio out to headphones (firmware/bt, firmware/upd) */
+#endif
 #if FELUCCA_FLASH
 #include "jm_upd.c"          /* MENU > SYS > PHONE UPDATE: the update from a phone over Bluetooth LE (firmware/upd) */
 #endif
