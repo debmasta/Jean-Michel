@@ -221,14 +221,21 @@ static void jb_radio_up(void)
         FM1_ICFG(i * 8u) = cfg[i] & ~0x11111111u;
     }
     __asm__ volatile("csync" ::: "memory");
+    fm1_ble_step(FM1_BLE_STEP_RF_INIT);         /* (a reset inside it: main.c shows where, at the next boot) */
     (void)bti_radio_up();
+    fm1_ble_bc.now = 0;
     for (i = 0; i < 16u; i++)
         FM1_ICFG(i * 8u) = cfg[i];
     __asm__ volatile("csync" ::: "memory");
     fm1_irq_unmask(FM1_IRQ_ALNK0);
 }
 
-static void jb_radio_boot(void) { (void)bti_radio_up(); }   /* the update's boot (upd/jm_upd.c): nothing else runs */
+static void jb_radio_boot(void)                 /* the update's boot (upd/jm_upd.c): nothing else runs */
+{
+    fm1_ble_step(FM1_BLE_STEP_RF_INIT);         /* (a reset inside it: main.c shows where, at the next boot) */
+    (void)bti_radio_up();
+    fm1_ble_bc.now = 0;
+}   /* the update's boot (upd/jm_upd.c): nothing else runs */
 
 /* ---- the main loop: the receptions; after a fresh pairing the link is let go and the device paged again with the
  * new key, up to JB_TRIES pages JB_GAP_MS apart */

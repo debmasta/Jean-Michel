@@ -126,6 +126,31 @@ static void hexs(char *b, uint32_t v)
     b[8] = 0;
 }
 
+#if JM_BTA
+/* the last run reset while the radio started (fm1_ble_bc, .noinit): a red screen for a photo, 10 s */
+static void jb_reset_report(void)
+{
+    char b[12];
+    uint32_t t0, y = 40, i;
+    const uint32_t w[5] = {fm1_ble_bc.prev, felucca_dbg.prev_rst, fm1_boot.rst_src, fm1_ble_bc.prev_op,
+                           fm1_ble_bc.prev_addr};
+    fm1_ble_crumb_boot();
+    if (!fm1_ble_bc.prev || (fm1_ble_bc.prev >> 16 & 0xFFu) != FM1_BLE_STEP_RF_INIT)
+        return;
+    lcd_fill(0, 0, 240, 240, RGB(160, 0, 0));
+    draw_text_box(0, 8, 240, &FONT_S, "BT RADIO RESET", C_WHITE, 1);
+    for (i = 0; i < 5u; i++, y += 20) {
+        hexs(b, w[i]);
+        draw_text_box(10, y, 220, &FONT_S, b, C_WHITE, 0);
+    }
+    hexs(b, fm1_ble_bc.prev_gop);
+    draw_text_box(10, y, 220, &FONT_S, b, C_WHITE, 0);
+    t0 = fm1_ticks();
+    while ((uint32_t)(fm1_ticks() - t0) < 10000u * 1000u * FM1_TICKS_PER_US)
+        fm1_wdt_feed();
+}
+#endif
+
 static void fm1_fault(const fm1_crash_t *c)
 {
     char b[12];
@@ -220,6 +245,9 @@ static void fm1_main(void)
     felucca_dbg.prev_home = felucca_dbg.home;
     felucca_dbg.prev_frames = felucca_dbg.ui_frames;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
+#if JM_BTA
+    jb_reset_report();
+#endif
     fm1_input_init();
     fm1_adc_init();
     panel_init();
