@@ -24,7 +24,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LI
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
                                               "2ND CORE", "HARDWARE CALIBRATION", "ABOUT", "PHONE UPDATE"};
 #endif
-#if FELUCCA_FLASH
+#if !defined(FELUCCA_FLASH) || FELUCCA_FLASH         /* (felucca.c sets FELUCCA_FLASH 1 after this file) */
 static void jm_upd_enter(void);                    /* (upd/jm_upd.c) PHONE UPDATE: a reset into the update over Bluetooth LE */
 #endif
 /* (1.0, after SLOOP 2.7.1) SEQ: STEP ADVANCE */
@@ -293,7 +293,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         }
         break;
     case MI_PHONE:                                     /* OCT+: a reset into the update from a phone (Bluetooth LE) */
-#if FELUCCA_FLASH
+#if !defined(FELUCCA_FLASH) || FELUCCA_FLASH
         if (!s)
             jm_upd_enter();
 #endif
