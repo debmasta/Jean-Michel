@@ -1143,8 +1143,8 @@ static __attribute__((noinline)) void uac_tap48(const int32_t *out, uint32_t n)
             ph += UAC_FIR_M;
 #if FELUCCA_UAC_STEADY48
             rs.tacc += rs.trim;                         /* a phase more or less now and then: the rate follows the host's */
-            if (rs.tacc >= 0x10000) { rs.tacc -= 0x10000; ph++; }
-            else if (rs.tacc < 0) { rs.tacc += 0x10000; ph--; }
+            if (rs.tacc >= 65536) { rs.tacc -= 65536; ph++; }
+            else if (rs.tacc < 0) { rs.tacc += 65536; ph--; }
 #endif
         } while (ph < UAC_FIR_L);
         ph -= UAC_FIR_L;
